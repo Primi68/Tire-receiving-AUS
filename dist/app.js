@@ -493,7 +493,7 @@ function renderToday() {
   });
   const unlinkedRows = unlinkedRecords.map((record) => recordCardTemplate(record));
   const rows = [...workRows, ...unlinkedRows];
-  elements.recentRecords.innerHTML = rows.length ? rows.join("") : emptyStateTemplate("오늘 검수 목록이 비어 있습니다", "오늘 검수 시작하기를 눌러 타이어를 추가하세요.");
+  elements.recentRecords.innerHTML = rows.length ? rows.join("") : emptyStateTemplate("오늘 검수 목록이 비어 있습니다", "타이어 추가를 눌러 오늘 확인할 목록을 먼저 만드세요.");
 }
 
 function renderInspectionStats() {

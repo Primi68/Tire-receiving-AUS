@@ -1,4 +1,4 @@
-const CACHE_NAME = "tire-receiving-v10";
+const CACHE_NAME = "tire-receiving-v11";
 const APP_SHELL = ["./", "./index.html", "./styles.css", "./app.js", "./manifest.webmanifest", "./icon.svg"];
 
 self.addEventListener("install", (event) => {

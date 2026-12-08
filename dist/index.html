@@ -30,6 +30,9 @@
               <p class="eyebrow">TODAY</p>
               <h2 id="todayTitle">오늘 검수</h2>
             </div>
+            <button class="today-add-button" id="startCheckButton" type="button">
+              <span>+ 타이어 추가</span>
+            </button>
           </div>
           <div class="today-progress" aria-label="오늘 작업 현황">
             <strong id="todayProgressText">0 / 0건 검수</strong>
@@ -37,10 +40,6 @@
             <span class="today-attention" id="todayAttentionBadge" hidden>수량 차이 0건</span>
           </div>
 
-          <button class="today-add-button" id="startCheckButton" type="button">
-            <span>오늘 검수 시작하기</span>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
-          </button>
           <div class="today-list-divider" aria-hidden="true"></div>
           <div id="recentRecords" class="record-list"></div>
         </section>
@@ -302,18 +301,14 @@
 
         <div class="preset-editor preset-editor-blue" data-master-preset="blue">
           <label class="preset-enable"><input id="masterBlueEnabled" type="checkbox" /><span class="rack-swatch"></span><strong>Blue 랙 프리셋</strong></label>
-          <div class="input-grid two-columns">
-            <label><span>랙당 적재량</span><input id="masterBlueQty" type="number" inputmode="numeric" min="1" step="1" /></label>
-            <label><span>기본 배치</span><select><option value="4">4칸 (2×2)</option><option value="2">2칸</option><option value="1">1칸 (개별)</option></select></label>
-          </div>
+          <label><span>랙당 적재량</span><input id="masterBlueQty" type="number" inputmode="numeric" min="1" step="1" /></label>
+          <label class="preset-layout"><span>기본 배치</span><select><option value="4">4칸 (2×2)</option><option value="2">2칸</option><option value="1">1칸 (개별)</option></select></label>
           <p id="masterBlueFormula">프리셋을 켜면 계산식이 표시됩니다.</p>
         </div>
         <div class="preset-editor preset-editor-orange" data-master-preset="orange">
           <label class="preset-enable"><input id="masterOrangeEnabled" type="checkbox" /><span class="rack-swatch"></span><strong>Orange 랙 프리셋</strong></label>
-          <div class="input-grid two-columns">
-            <label><span>랙당 적재량</span><input id="masterOrangeQty" type="number" inputmode="numeric" min="1" step="1" /></label>
-            <label><span>기본 배치</span><select><option value="4">4칸 (2×2)</option><option value="2">2칸</option><option value="1">1칸 (개별)</option></select></label>
-          </div>
+          <label><span>랙당 적재량</span><input id="masterOrangeQty" type="number" inputmode="numeric" min="1" step="1" /></label>
+          <label class="preset-layout"><span>기본 배치</span><select><option value="4">4칸 (2×2)</option><option value="2">2칸</option><option value="1">1칸 (개별)</option></select></label>
           <p id="masterOrangeFormula">프리셋을 켜면 계산식이 표시됩니다.</p>
         </div>
         <div class="preset-editor preset-editor-wooden" data-master-preset="wooden">
