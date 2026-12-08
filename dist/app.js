@@ -4,7 +4,8 @@ const STORAGE_KEYS = {
   workItems: "tire-receiving.work-items.v1",
 };
 
-const COLOR_LABELS = { blue: "Blue", orange: "Orange" };
+const COLOR_LABELS = { blue: "Blue", orange: "Orange", wooden: "Wooden Pallet" };
+const GROUP_SIZES = [4, 2, 1];
 const STATUS_LABELS = { complete: "완료", in_progress: "검수 중", pending: "Pending", partial: "부분 입고" };
 const STRIPE_COLORS = ["", "red", "yellow", "green", "white", "blue", "orange", "purple", "pink", "coral", "sky", "brown", "yellow-dashed", "orange-dashed"];
 const STRIPE_LABELS = {
@@ -252,10 +253,12 @@ const elements = {
   selectedTireName: document.querySelector("#selectedTireName"),
   bluePresetCaption: document.querySelector("#bluePresetCaption"),
   orangePresetCaption: document.querySelector("#orangePresetCaption"),
+  woodenPresetCaption: document.querySelector("#woodenPresetCaption"),
   formulaExpression: document.querySelector("#formulaExpression"),
   expectedTotalDisplay: document.querySelector("#expectedTotalDisplay"),
   qtyPerRackInput: document.querySelector("#qtyPerRackInput"),
   groupCountInput: document.querySelector("#groupCountInput"),
+  groupCountLabel: document.querySelector("#groupCountLabel"),
   extraQtyInput: document.querySelector("#extraQtyInput"),
   directTotalInput: document.querySelector("#directTotalInput"),
   actualTotalDisplay: document.querySelector("#actualTotalDisplay"),
@@ -285,12 +288,6 @@ const elements = {
   masterStripePreview: document.querySelector("#masterStripePreview"),
   masterStripeControls: document.querySelector("#masterStripeControls"),
   masterStripeClosePair: document.querySelector("#masterStripeClosePair"),
-  masterBlueEnabled: document.querySelector("#masterBlueEnabled"),
-  masterBlueQty: document.querySelector("#masterBlueQty"),
-  masterBlueFormula: document.querySelector("#masterBlueFormula"),
-  masterOrangeEnabled: document.querySelector("#masterOrangeEnabled"),
-  masterOrangeQty: document.querySelector("#masterOrangeQty"),
-  masterOrangeFormula: document.querySelector("#masterOrangeFormula"),
   masterDefaultColor: document.querySelector("#masterDefaultColor"),
   deleteTireButton: document.querySelector("#deleteTireButton"),
   recordSheet: document.querySelector("#recordSheet"),
@@ -307,6 +304,14 @@ const elements = {
   connectionLabel: document.querySelector("#connectionLabel"),
   toast: document.querySelector("#toast"),
 };
+
+const masterPresetEditors = Array.from(elements.masterForm.querySelectorAll("[data-master-preset]"), (editor) => ({
+  color: editor.dataset.masterPreset,
+  enabled: editor.querySelector('input[type="checkbox"]'),
+  qty: editor.querySelector('input[type="number"]'),
+  layout: editor.querySelector("select"),
+  preview: editor.querySelector("p"),
+}));
 
 toastReady = true;
 initialize();
@@ -374,6 +379,9 @@ function bindEvents() {
   document.querySelectorAll("[data-rack-color]").forEach((button) => {
     button.addEventListener("click", () => selectRackColor(button.dataset.rackColor));
   });
+  document.querySelectorAll("[data-group-size]").forEach((button) => {
+    button.addEventListener("click", () => selectGroupSize(Number(button.dataset.groupSize)));
+  });
   document.querySelector("#toggleEditButton").addEventListener("click", toggleCountEditor);
   document.querySelectorAll("[data-step-target]").forEach((button) => {
     button.addEventListener("click", () => {
@@ -385,14 +393,8 @@ function bindEvents() {
   });
   elements.qtyPerRackInput.addEventListener("change", () => {
     inspection.qtyPerRack = Math.max(0, numberValue(elements.qtyPerRackInput.value));
-    const derived = deriveFormula(inspection.expectedQty, inspection.qtyPerRack);
-    inspection.groupCount = derived.groups;
-    inspection.extraQty = derived.extra;
-    elements.groupCountInput.value = inspection.groupCount;
-    elements.extraQtyInput.value = inspection.extraQty;
-    elements.directTotalInput.value = "";
-    inspection.directTotal = null;
-    updateInspectionCalculation();
+    fillExpectedCount();
+    renderInspectionState();
   });
   [elements.groupCountInput, elements.extraQtyInput].forEach((input) => {
     input.addEventListener("input", () => {
@@ -417,8 +419,12 @@ function bindEvents() {
     const button = event.target.closest("[data-edit-tire]");
     if (button) openMasterEditor(button.dataset.editTire);
   });
-  [elements.masterExpectedInput, elements.masterBlueQty, elements.masterOrangeQty].forEach((input) => input.addEventListener("input", updateMasterFormulaPreview));
-  [elements.masterBlueEnabled, elements.masterOrangeEnabled].forEach((input) => input.addEventListener("change", updateMasterPresetControls));
+  elements.masterExpectedInput.addEventListener("input", updateMasterFormulaPreview);
+  for (const { enabled, qty, layout } of masterPresetEditors) {
+    enabled.addEventListener("change", updateMasterPresetControls);
+    qty.addEventListener("input", updateMasterFormulaPreview);
+    layout?.addEventListener("change", updateMasterFormulaPreview);
+  }
   elements.masterStripeControls.addEventListener("change", updateMasterStripePreview);
   elements.masterStripeClosePair.addEventListener("change", updateMasterStripePreview);
   elements.masterForm.addEventListener("submit", saveMasterTire);
@@ -546,7 +552,7 @@ function recordCardTemplate(record, options = {}) {
       ${tireStripeIcon(recordStripeSource(record), "is-record")}
       <span class="record-main">
         <strong>${escapeHtml(options.label || record.tireName)}</strong>
-        <span class="record-meta">${escapeHtml(meta || "입고 정보 없음")} · ${escapeHtml(COLOR_LABELS[record.rackColor])} ${formatNumber(record.qtyPerRack)}/Rack</span>
+        <span class="record-meta">${escapeHtml(meta || "입고 정보 없음")} · ${escapeHtml(COLOR_LABELS[record.rackColor])} ${capacityText(record.rackColor, record.qtyPerRack)}</span>
         <span class="record-formula">${recordFormulaMarkup(record)}</span>
       </span>
       <span class="record-total"><strong>${formatNumber(record.actualQty)}</strong><small>EA</small>${status}</span>
@@ -560,7 +566,7 @@ function waitingWorkItemTemplate(item) {
       ${tireStripeIcon(item, "is-record")}
       <button class="waiting-work-main" type="button" data-inspect-workitem="${escapeHtml(item.id)}">
         <strong>${escapeHtml(workItemDisplayName(item))}</strong>
-        <span class="record-meta">${escapeHtml(COLOR_LABELS[item.rackColor])} · ${formatNumber(item.qtyPerRack)}/Rack</span>
+        <span class="record-meta">${escapeHtml(COLOR_LABELS[item.rackColor])} · ${capacityText(item.rackColor, item.qtyPerRack)}</span>
         <span class="record-formula">예상 ${formatNumber(item.expectedQty)} EA</span>
       </button>
       <span class="record-total waiting-total"><span class="status-badge in_progress">대기</span><button class="remove-work-button" type="button" data-remove-workitem="${escapeHtml(item.id)}" aria-label="${escapeHtml(item.tireName)} 목록에서 제거">×</button></span>
@@ -585,28 +591,29 @@ function recordStripeSource(record) {
   return tires.find((tire) => tire.id === record.tireId) || { stripeColors: ["", "", "", ""], stripeClosePair: null };
 }
 
-function formulaMarkup(qtyPerRack, groups, extra, total) {
+function formulaMarkup(qtyPerRack, groupSize, groups, extra, total) {
   const extraMarkup = numberValue(extra) ? `<span class="formula-operator">+</span><span>${formatNumber(extra)}</span>` : "";
   const totalMarkup = total === undefined || total === null ? "" : `<span class="formula-equals">=</span><span class="formula-total-value">${formatNumber(total)}</span>`;
-  return `<span class="formula-focus">${formatNumber(qtyPerRack)}</span><span class="formula-operator">×</span><span class="formula-fixed">4</span><span class="formula-operator">×</span><span class="formula-focus">${formatNumber(groups)}</span>${extraMarkup}${totalMarkup}`;
+  return `<span class="formula-focus">${formatNumber(qtyPerRack)}</span><span class="formula-operator">×</span><span class="formula-fixed">${groupSize}</span><span class="formula-operator">×</span><span class="formula-focus">${formatNumber(groups)}</span>${extraMarkup}${totalMarkup}`;
 }
 
 function recordFormulaMarkup(record) {
   if (record.directTotal !== null && record.directTotal !== undefined) return `<span class="formula-direct">직접 입력 ${formatNumber(record.actualQty)}</span>`;
-  return formulaMarkup(record.qtyPerRack, record.groupCount, record.extraQty, null);
+  return formulaMarkup(record.qtyPerRack, getGroupSize(record.rackColor, record.groupSize), record.groupCount, record.extraQty);
 }
 
 function tireMasterTemplate(tire) {
-  const presetRows = ["blue", "orange"]
+  const presetRows = Object.keys(COLOR_LABELS)
     .filter((color) => tire.presets?.[color])
     .map((color) => {
-      const qty = tire.presets[color].qtyPerRack;
-      const formula = deriveFormula(tire.expectedQty, qty);
+      const { qtyPerRack: qty, groupSize } = tire.presets[color];
+      const size = getGroupSize(color, groupSize);
+      const formula = deriveFormula(tire.expectedQty, qty, size);
       return `
         <div class="preset-row" data-color="${color}">
           <span class="preset-color-label"><span class="rack-swatch"></span>${COLOR_LABELS[color]}</span>
-          <span class="preset-formula">${escapeHtml(formulaText(qty, formula.groups, formula.extra, tire.expectedQty))}</span>
-          <span class="preset-qty">${formatNumber(qty)}/Rack</span>
+          <span class="preset-formula">${escapeHtml(formulaText(qty, size, formula.groups, formula.extra, tire.expectedQty))}</span>
+          <span class="preset-qty">${capacityText(color, qty)}</span>
         </div>`;
     }).join("");
 
@@ -618,7 +625,7 @@ function tireMasterTemplate(tire) {
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16-.7 4 4-.7L18 8.6 14.4 5Z" /><path d="m12.8 6.6 3.6 3.6" /></svg>
         </button>
       </div>
-      ${presetRows || '<p class="record-meta">등록된 랙 프리셋이 없습니다.</p>'}
+      ${presetRows || '<p class="record-meta">등록된 팔레트 프리셋이 없습니다.</p>'}
     </article>`;
 }
 
@@ -717,7 +724,7 @@ function renderWorklistTireList() {
     ? filtered.map((tire) => {
       const preset = tire.presets?.[tire.defaultColor] || Object.values(tire.presets || {})[0];
       const count = worklistDraftCounts.get(tire.id) || 0;
-      return `<article class="worklist-choice ${count ? "is-selected" : ""}" data-worklist-tire="${escapeHtml(tire.id)}">${tireStripeIcon(tire)}<div class="worklist-choice-copy"><strong>${escapeHtml(tire.name)}</strong><small>${escapeHtml(COLOR_LABELS[tire.defaultColor] || "")} · ${preset ? `${formatNumber(preset.qtyPerRack)}/Rack` : "프리셋 없음"} · 예상 ${formatNumber(tire.expectedQty)} EA</small></div><div class="worklist-count-stepper" aria-label="${escapeHtml(tire.name)} 추가 수"><button type="button" data-worklist-count="-1" aria-label="하나 빼기">−</button><strong>${formatNumber(count)}</strong><button type="button" data-worklist-count="1" aria-label="하나 추가">+</button></div></article>`;
+      return `<article class="worklist-choice ${count ? "is-selected" : ""}" data-worklist-tire="${escapeHtml(tire.id)}">${tireStripeIcon(tire)}<div class="worklist-choice-copy"><strong>${escapeHtml(tire.name)}</strong><small>${escapeHtml(COLOR_LABELS[tire.defaultColor] || "")} · ${preset ? capacityText(tire.defaultColor, preset.qtyPerRack) : "프리셋 없음"} · 예상 ${formatNumber(tire.expectedQty)} EA</small></div><div class="worklist-count-stepper" aria-label="${escapeHtml(tire.name)} 추가 수"><button type="button" data-worklist-count="-1" aria-label="하나 빼기">−</button><strong>${formatNumber(count)}</strong><button type="button" data-worklist-count="1" aria-label="하나 추가">+</button></div></article>`;
     }).join("")
     : emptyStateTemplate("타이어를 찾지 못했습니다", "검색어를 바꾸거나 프리셋에서 타이어를 추가하세요.");
 }
@@ -762,6 +769,7 @@ function addSelectedWorkItems() {
         expectedQty: numberValue(tire.expectedQty),
         rackColor: tire.defaultColor,
         qtyPerRack: numberValue(preset.qtyPerRack),
+        groupSize: getGroupSize(tire.defaultColor, preset.groupSize),
         recordId: null,
       });
       sequence += 1;
@@ -810,10 +818,8 @@ function startWorkItemInspection(workItemId) {
   inspection.expectedQty = numberValue(item.expectedQty);
   inspection.color = item.rackColor;
   inspection.qtyPerRack = numberValue(item.qtyPerRack);
-  const derived = deriveFormula(inspection.expectedQty, inspection.qtyPerRack);
-  inspection.groupCount = derived.groups;
-  inspection.extraQty = derived.extra;
-  inspection.directTotal = null;
+  inspection.groupSize = getGroupSize(item.rackColor, item.groupSize);
+  fillExpectedCount();
   renderInspectionState();
 }
 
@@ -840,7 +846,7 @@ function renderInspectionTireList() {
   elements.inspectionTireList.innerHTML = filtered.length
     ? filtered.map((tire) => {
       const preset = tire.presets?.[tire.defaultColor] || Object.values(tire.presets || {})[0];
-      const rackText = preset ? `${preset.qtyPerRack}/Rack` : "프리셋 없음";
+      const rackText = preset ? capacityText(tire.defaultColor, preset.qtyPerRack) : "프리셋 없음";
       return `<button class="selection-card" type="button" data-select-tire="${escapeHtml(tire.id)}">${tireStripeIcon(tire)}<span class="selection-copy"><strong>${escapeHtml(tire.name)}</strong><small>${escapeHtml(COLOR_LABELS[tire.defaultColor] || "")} · ${escapeHtml(rackText)}</small></span><span class="selection-expected">${formatNumber(tire.expectedQty)} EA</span></button>`;
     }).join("")
     : emptyStateTemplate("타이어를 찾지 못했습니다", "프리셋 화면에서 새 타이어를 추가할 수 있습니다.");
@@ -853,7 +859,8 @@ function selectInspectionTire(tireId) {
   inspection.expectedQty = tire.expectedQty;
   inspection.color = tire.defaultColor && tire.presets?.[tire.defaultColor]
     ? tire.defaultColor
-    : (tire.presets?.blue ? "blue" : "orange");
+    : (Object.keys(tire.presets || {})[0] || "blue");
+  elements.savePresetCheckbox.checked = false;
   loadInspectionPreset();
   showInspectionForm();
 }
@@ -882,7 +889,7 @@ function showInspectionForm() {
 }
 
 function selectRackColor(color) {
-  if (!getInspectionTire()) return;
+  if (!getInspectionTire() || inspection.color === color) return;
   inspection.color = color;
   elements.savePresetCheckbox.checked = false;
   loadInspectionPreset();
@@ -892,13 +899,27 @@ function selectRackColor(color) {
 function loadInspectionPreset() {
   const tire = getInspectionTire();
   const preset = tire?.presets?.[inspection.color];
-  inspection.expectedQty = tire?.expectedQty || 0;
-  inspection.qtyPerRack = preset?.qtyPerRack || 0;
-  const derived = deriveFormula(inspection.expectedQty, inspection.qtyPerRack);
+  inspection.qtyPerRack = numberValue(preset?.qtyPerRack);
+  inspection.groupSize = getGroupSize(inspection.color, preset?.groupSize);
+  fillExpectedCount();
+  inspection.editOpen = !preset;
+}
+
+function fillExpectedCount() {
+  const derived = deriveFormula(inspection.expectedQty, inspection.qtyPerRack, inspection.groupSize);
   inspection.groupCount = derived.groups;
   inspection.extraQty = derived.extra;
   inspection.directTotal = null;
-  inspection.editOpen = !preset;
+}
+
+function selectGroupSize(size) {
+  if (getGroupSize(inspection.color, size) !== size || inspection.groupSize === size) return;
+  syncInspectionFromInputs();
+  const derived = deriveFormula(getCalculatedQty(), inspection.qtyPerRack, size);
+  inspection.groupSize = size;
+  inspection.groupCount = derived.groups;
+  inspection.extraQty = derived.extra;
+  renderInspectionState();
 }
 
 function renderInspectionState() {
@@ -909,6 +930,12 @@ function renderInspectionState() {
     button.classList.toggle("is-selected", selected);
     button.setAttribute("aria-pressed", String(selected));
   });
+  document.querySelectorAll("[data-group-size]").forEach((button) => {
+    const size = Number(button.dataset.groupSize);
+    button.setAttribute("aria-pressed", String(size === inspection.groupSize));
+    button.disabled = inspection.color === "wooden" && size !== 1;
+  });
+  elements.groupCountLabel.textContent = inspection.groupSize === 1 ? "팔레트 수" : `${inspection.groupSize}칸 묶음 수`;
   elements.qtyPerRackInput.value = inspection.qtyPerRack || "";
   elements.groupCountInput.value = inspection.groupCount;
   elements.extraQtyInput.value = inspection.extraQty;
@@ -923,8 +950,10 @@ function renderInspectionState() {
 }
 
 function updatePresetCaptions(tire) {
-  elements.bluePresetCaption.textContent = tire.presets?.blue ? `${tire.presets.blue.qtyPerRack}/Rack` : "프리셋 없음";
-  elements.orangePresetCaption.textContent = tire.presets?.orange ? `${tire.presets.orange.qtyPerRack}/Rack` : "프리셋 없음";
+  for (const color of Object.keys(COLOR_LABELS)) {
+    const preset = tire.presets?.[color];
+    elements[`${color}PresetCaption`].textContent = preset ? capacityText(color, preset.qtyPerRack) : "프리셋 없음";
+  }
 }
 
 function toggleCountEditor() {
@@ -943,16 +972,17 @@ function syncInspectionFromInputs() {
 }
 
 function updateInspectionCalculation() {
-  const calculated = inspection.qtyPerRack * 4 * inspection.groupCount + inspection.extraQty;
-  const actual = inspection.directTotal ?? calculated;
+  const calculated = getCalculatedQty();
+  const actual = getInspectionActual();
   const difference = actual - inspection.expectedQty;
-  const formula = inspection.qtyPerRack
-    ? formulaText(inspection.qtyPerRack, inspection.groupCount, inspection.extraQty, calculated)
-    : "랙당 적재량을 입력하세요";
 
-  elements.formulaExpression.innerHTML = inspection.directTotal === null
-    ? formulaMarkup(inspection.qtyPerRack, inspection.groupCount, inspection.extraQty, calculated)
-    : `<span class="formula-direct">실측 총수량 직접 입력 · ${formatNumber(actual)}</span>`;
+  if (inspection.directTotal !== null) {
+    elements.formulaExpression.innerHTML = `<span class="formula-direct">실측 총수량 직접 입력 · ${formatNumber(actual)}</span>`;
+  } else if (inspection.qtyPerRack) {
+    elements.formulaExpression.innerHTML = formulaMarkup(inspection.qtyPerRack, inspection.groupSize, inspection.groupCount, inspection.extraQty, calculated);
+  } else {
+    elements.formulaExpression.textContent = "팔레트당 적재량을 입력하세요";
+  }
   elements.expectedTotalDisplay.textContent = formatNumber(inspection.expectedQty);
   elements.actualTotalDisplay.textContent = formatNumber(actual);
   elements.differenceDisplay.textContent = signedNumber(difference);
@@ -989,22 +1019,16 @@ function saveInspection(useExpected) {
   if (!inspection.qtyPerRack) {
     inspection.editOpen = true;
     renderInspectionState();
-    showToast("랙당 적재량을 입력해주세요.");
+    showToast("팔레트당 적재량을 입력해주세요.");
     return;
   }
 
-  if (useExpected) {
-    const derived = deriveFormula(inspection.expectedQty, inspection.qtyPerRack);
-    inspection.groupCount = derived.groups;
-    inspection.extraQty = derived.extra;
-    inspection.directTotal = null;
-  }
+  if (useExpected) fillExpectedCount();
 
-  const calculated = inspection.qtyPerRack * 4 * inspection.groupCount + inspection.extraQty;
-  const actual = inspection.directTotal ?? calculated;
+  const actual = getInspectionActual();
   const difference = actual - inspection.expectedQty;
   const formula = inspection.directTotal === null
-    ? formulaText(inspection.qtyPerRack, inspection.groupCount, inspection.extraQty, actual)
+    ? formulaText(inspection.qtyPerRack, inspection.groupSize, inspection.groupCount, inspection.extraQty, actual)
     : `직접 입력 ${formatNumber(actual)}`;
   const status = elements.statusInput.value;
   const received = status === "partial" ? Math.max(0, numberValue(elements.receivedQtyInput.value)) : 0;
@@ -1025,6 +1049,7 @@ function saveInspection(useExpected) {
     stripeClosePair: normalizeStripeClosePair(stripeSource.stripeClosePair),
     rackColor: inspection.color,
     qtyPerRack: inspection.qtyPerRack,
+    groupSize: inspection.groupSize,
     groupCount: inspection.groupCount,
     extraQty: inspection.extraQty,
     directTotal: inspection.directTotal,
@@ -1044,7 +1069,7 @@ function saveInspection(useExpected) {
     const nextTires = structuredCloneSafe(tires);
     const nextTire = nextTires.find((item) => item.id === tire.id);
     nextTire.presets = nextTire.presets || {};
-    nextTire.presets[inspection.color] = { qtyPerRack: inspection.qtyPerRack };
+    nextTire.presets[inspection.color] = { qtyPerRack: inspection.qtyPerRack, groupSize: inspection.groupSize };
     nextTire.defaultColor = inspection.color;
     if (!saveJson(STORAGE_KEYS.tires, nextTires)) return;
     tires = nextTires;
@@ -1079,10 +1104,12 @@ function openMasterEditor(tireId = "") {
   elements.masterAliasesInput.value = tire?.aliases?.join(", ") || "";
   elements.masterExpectedInput.value = tire?.expectedQty || "";
   renderMasterStripeControls(tire?.stripeColors || normalizeStripeColors(null, tire?.id), tire?.stripeClosePair);
-  elements.masterBlueEnabled.checked = Boolean(tire?.presets?.blue);
-  elements.masterBlueQty.value = tire?.presets?.blue?.qtyPerRack || "";
-  elements.masterOrangeEnabled.checked = Boolean(tire?.presets?.orange);
-  elements.masterOrangeQty.value = tire?.presets?.orange?.qtyPerRack || "";
+  for (const { color, enabled, qty, layout } of masterPresetEditors) {
+    const preset = tire?.presets?.[color];
+    enabled.checked = Boolean(preset);
+    qty.value = preset?.qtyPerRack || "";
+    if (layout) layout.value = getGroupSize(color, preset?.groupSize);
+  }
   elements.masterDefaultColor.value = tire?.defaultColor || "blue";
   elements.deleteTireButton.hidden = !tire;
   updateMasterPresetControls();
@@ -1091,55 +1118,47 @@ function openMasterEditor(tireId = "") {
 }
 
 function updateMasterPresetControls() {
-  elements.masterBlueQty.disabled = !elements.masterBlueEnabled.checked;
-  elements.masterOrangeQty.disabled = !elements.masterOrangeEnabled.checked;
-  if (elements.masterBlueEnabled.checked && !elements.masterBlueQty.value) elements.masterBlueQty.value = "25";
-  if (elements.masterOrangeEnabled.checked && !elements.masterOrangeQty.value) elements.masterOrangeQty.value = "20";
   const availableColors = [];
-  if (elements.masterBlueEnabled.checked) availableColors.push("blue");
-  if (elements.masterOrangeEnabled.checked) availableColors.push("orange");
+  for (const { color, enabled, qty, layout } of masterPresetEditors) {
+    qty.disabled = !enabled.checked;
+    if (layout) layout.disabled = !enabled.checked;
+    if (!enabled.checked) continue;
+    availableColors.push(color);
+    if (!qty.value && color === "blue") qty.value = "25";
+    if (!qty.value && color === "orange") qty.value = "20";
+  }
   if (!availableColors.includes(elements.masterDefaultColor.value)) elements.masterDefaultColor.value = availableColors[0] || "blue";
   updateMasterFormulaPreview();
 }
 
 function updateMasterFormulaPreview() {
   const expected = Math.max(0, numberValue(elements.masterExpectedInput.value));
-  [
-    ["blue", elements.masterBlueEnabled, elements.masterBlueQty, elements.masterBlueFormula],
-    ["orange", elements.masterOrangeEnabled, elements.masterOrangeQty, elements.masterOrangeFormula],
-  ].forEach(([, enabled, qtyInput, preview]) => {
+  for (const { color, enabled, qty: qtyInput, layout, preview } of masterPresetEditors) {
     if (!enabled.checked) {
       preview.textContent = "프리셋이 꺼져 있습니다.";
-      return;
+      continue;
     }
     const qty = Math.max(0, numberValue(qtyInput.value));
     if (!expected || !qty) {
       preview.textContent = "예상 수량과 적재량을 입력하세요.";
-      return;
+      continue;
     }
-    const formula = deriveFormula(expected, qty);
-    preview.textContent = formulaText(qty, formula.groups, formula.extra, expected);
-  });
+    const size = getGroupSize(color, Number(layout?.value));
+    const formula = deriveFormula(expected, qty, size);
+    preview.textContent = formulaText(qty, size, formula.groups, formula.extra, expected);
+  }
 }
 
 function saveMasterTire(event) {
   event.preventDefault();
-  if (!elements.masterBlueEnabled.checked && !elements.masterOrangeEnabled.checked) {
-    showToast("Blue 또는 Orange 프리셋을 하나 이상 켜주세요.");
-    return;
-  }
-
   const presets = {};
-  if (elements.masterBlueEnabled.checked) {
-    const qty = numberValue(elements.masterBlueQty.value);
-    if (!qty) return showToast("Blue 랙 적재량을 입력해주세요.");
-    presets.blue = { qtyPerRack: qty };
+  for (const { color, enabled, qty, layout } of masterPresetEditors) {
+    if (!enabled.checked) continue;
+    const qtyPerRack = numberValue(qty.value);
+    if (!qtyPerRack) return showToast(`${COLOR_LABELS[color]} 적재량을 입력해주세요.`);
+    presets[color] = { qtyPerRack, groupSize: getGroupSize(color, Number(layout?.value)) };
   }
-  if (elements.masterOrangeEnabled.checked) {
-    const qty = numberValue(elements.masterOrangeQty.value);
-    if (!qty) return showToast("Orange 랙 적재량을 입력해주세요.");
-    presets.orange = { qtyPerRack: qty };
-  }
+  if (!Object.keys(presets).length) return showToast("팔레트 프리셋을 하나 이상 켜주세요.");
 
   const id = elements.masterTireId.value;
   const existing = tires.find((item) => item.id === id);
@@ -1191,7 +1210,7 @@ function openRecordDetail(recordId) {
   const extraRows = [
     ["상태", statusText],
     ["검수 날짜", formatLongDate(record.date)],
-    ["랙 프리셋", `${COLOR_LABELS[record.rackColor]} · ${formatNumber(record.qtyPerRack)}/Rack`],
+    ["팔레트", `${COLOR_LABELS[record.rackColor]} · ${capacityText(record.rackColor, record.qtyPerRack)}`],
     ["Dock / Trailer", [record.dock ? `Dock ${record.dock}` : "", record.trailer].filter(Boolean).join(" · ") || "입력 없음"],
     ...(record.status === "partial" ? [["입고 진행", `${formatNumber(record.receivedQty)} 수령 · ${formatNumber(record.remainingQty)} 남음`]] : []),
     ["특이사항", record.note || "없음"],
@@ -1254,6 +1273,7 @@ function editInspectionRecord(record) {
     workItemId: record.workItemId || null,
     color: record.rackColor,
     qtyPerRack: numberValue(record.qtyPerRack),
+    groupSize: getGroupSize(record.rackColor, record.groupSize),
     groupCount: numberValue(record.groupCount),
     extraQty: numberValue(record.extraQty),
     directTotal: record.directTotal === null || record.directTotal === undefined ? null : numberValue(record.directTotal),
@@ -1276,7 +1296,7 @@ function editInspectionRecord(record) {
 function exportData() {
   const payload = {
     app: "Tire Receiving",
-    version: 2,
+    version: 3,
     exportedAt: new Date().toISOString(),
     tires,
     records,
@@ -1341,7 +1361,7 @@ window.handleAndroidBack = () => {
 
 function isValidBackup(data) {
   if (!data || !Array.isArray(data.tires) || !Array.isArray(data.records)) return false;
-  const validColors = new Set(["blue", "orange"]);
+  const validColors = new Set(Object.keys(COLOR_LABELS));
   const validStatuses = new Set(["complete", "in_progress", "pending", "partial"]);
   const tireIds = new Set();
   for (const tire of data.tires) {
@@ -1351,6 +1371,7 @@ function isValidBackup(data) {
     if (!tire.presets[tire.defaultColor]) return false;
     for (const [color, preset] of Object.entries(tire.presets)) {
       if (!validColors.has(color) || !preset || !Number.isFinite(Number(preset.qtyPerRack)) || Number(preset.qtyPerRack) <= 0) return false;
+      if (preset.groupSize !== undefined && getGroupSize(color, preset.groupSize) !== preset.groupSize) return false;
     }
     if (tire.aliases !== undefined && !Array.isArray(tire.aliases)) return false;
     if (tire.stripeColors !== undefined && (!Array.isArray(tire.stripeColors) || tire.stripeColors.length !== 4 || tire.stripeColors.some((color) => !STRIPE_COLORS.includes(color)))) return false;
@@ -1360,6 +1381,7 @@ function isValidBackup(data) {
   for (const record of data.records) {
     if (!record || typeof record.id !== "string" || typeof record.tireName !== "string") return false;
     if (!validColors.has(record.rackColor) || !validStatuses.has(record.status)) return false;
+    if (record.groupSize !== undefined && getGroupSize(record.rackColor, record.groupSize) !== record.groupSize) return false;
     for (const field of ["qtyPerRack", "groupCount", "extraQty", "expectedQty", "actualQty", "difference"]) {
       if (!Number.isFinite(Number(record[field]))) return false;
     }
@@ -1374,6 +1396,7 @@ function isValidBackup(data) {
       if (!item || typeof item.id !== "string" || !item.id || workItemIds.has(item.id)) return false;
       if (typeof item.date !== "string" || typeof item.tireId !== "string" || typeof item.tireName !== "string") return false;
       if (!validColors.has(item.rackColor) || !Number.isFinite(Number(item.expectedQty)) || !Number.isFinite(Number(item.qtyPerRack))) return false;
+      if (item.groupSize !== undefined && getGroupSize(item.rackColor, item.groupSize) !== item.groupSize) return false;
       if (!Array.isArray(item.stripeColors) || item.stripeColors.length !== 4 || item.stripeColors.some((color) => !STRIPE_COLORS.includes(color))) return false;
       if (item.stripeClosePair !== null && normalizeStripeClosePair(item.stripeClosePair) !== item.stripeClosePair) return false;
       if (item.recordId !== null && item.recordId !== undefined && typeof item.recordId !== "string") return false;
@@ -1457,7 +1480,11 @@ function getInspectionTire() {
 }
 
 function getInspectionActual() {
-  return inspection.directTotal ?? (inspection.qtyPerRack * 4 * inspection.groupCount + inspection.extraQty);
+  return inspection.directTotal ?? getCalculatedQty();
+}
+
+function getCalculatedQty() {
+  return inspection.qtyPerRack * inspection.groupSize * inspection.groupCount + inspection.extraQty;
 }
 
 function createEmptyInspection() {
@@ -1466,6 +1493,7 @@ function createEmptyInspection() {
     workItemId: null,
     color: "blue",
     qtyPerRack: 0,
+    groupSize: 4,
     groupCount: 0,
     extraQty: 0,
     directTotal: null,
@@ -1474,15 +1502,24 @@ function createEmptyInspection() {
   };
 }
 
-function deriveFormula(total, qtyPerRack) {
-  const block = numberValue(qtyPerRack) * 4;
+function getGroupSize(color, size) {
+  if (color === "wooden") return 1;
+  return GROUP_SIZES.includes(size) ? size : GROUP_SIZES[0];
+}
+
+function capacityText(color, qty) {
+  return `${formatNumber(qty)}/${color === "wooden" ? "Pallet" : "Rack"}`;
+}
+
+function deriveFormula(total, qtyPerRack, groupSize) {
+  const block = numberValue(qtyPerRack) * groupSize;
   if (!block) return { groups: 0, extra: numberValue(total) };
   return { groups: Math.floor(numberValue(total) / block), extra: numberValue(total) % block };
 }
 
-function formulaText(qtyPerRack, groups, extra, total) {
+function formulaText(qtyPerRack, groupSize, groups, extra, total) {
   const extraText = extra ? ` + ${formatNumber(extra)}` : "";
-  return `${formatNumber(qtyPerRack)} × 4 × ${formatNumber(groups)}${extraText} = ${formatNumber(total)}`;
+  return `${formatNumber(qtyPerRack)} × ${groupSize} × ${formatNumber(groups)}${extraText} = ${formatNumber(total)}`;
 }
 
 function persistTires() {

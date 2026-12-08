@@ -10,6 +10,8 @@
   --blue-soft: #e8f0ff;
   --orange: #f57a22;
   --orange-soft: #fff0e5;
+  --wooden: #886244;
+  --wooden-soft: #f3e8dc;
   --green: #16845c;
   --green-soft: #e5f5ee;
   --red: #c54b43;
@@ -519,6 +521,10 @@ main {
   background: var(--orange);
 }
 
+.record-card[data-color="wooden"] .record-accent {
+  background: var(--wooden);
+}
+
 .record-main {
   min-width: 0;
 }
@@ -900,6 +906,12 @@ main {
   background: var(--orange);
 }
 
+.preset-row[data-color="wooden"] .rack-swatch,
+.rack-wooden .rack-swatch,
+.preset-editor-wooden .rack-swatch {
+  background: var(--wooden);
+}
+
 .preset-formula {
   overflow: hidden;
   color: var(--ink-soft);
@@ -1222,16 +1234,16 @@ fieldset {
 
 .rack-toggle {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 9px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
 }
 
 .rack-option {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: 2px 9px;
-  padding: 13px;
+  gap: 3px 5px;
+  padding: 9px 7px;
   border: 2px solid transparent;
   border-radius: var(--radius-md);
   background: var(--surface);
@@ -1240,11 +1252,12 @@ fieldset {
 }
 
 .rack-option > span:not(.rack-swatch) {
+  font-size: 12px;
   font-weight: 850;
 }
 
 .rack-option small {
-  grid-column: 2;
+  grid-column: 1 / -1;
   color: #75808b;
   font-size: 10px;
 }
@@ -1257,6 +1270,43 @@ fieldset {
 .rack-option.is-selected.rack-orange {
   border-color: var(--orange);
   background: var(--orange-soft);
+}
+
+.rack-option.is-selected.rack-wooden {
+  border-color: var(--wooden);
+  background: var(--wooden-soft);
+}
+
+.layout-fieldset {
+  margin-top: 13px;
+}
+
+.layout-toggle {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.layout-toggle button {
+  min-height: 44px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.layout-toggle button[aria-pressed="true"] {
+  border-color: var(--ink);
+  color: white;
+  background: var(--ink);
+}
+
+.layout-toggle button:disabled {
+  opacity: .45;
+  cursor: default;
 }
 
 .formula-card {
@@ -1722,6 +1772,10 @@ label small {
 
 .preset-enable strong {
   font-size: 13px;
+}
+
+.preset-editor > .input-grid {
+  grid-column: 1 / -1;
 }
 
 .preset-editor > p {
