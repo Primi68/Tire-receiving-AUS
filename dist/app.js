@@ -960,7 +960,6 @@ function toggleCountEditor() {
   inspection.editOpen = !inspection.editOpen;
   elements.countEditPanel.hidden = !inspection.editOpen;
   document.querySelector("#toggleEditButton").textContent = inspection.editOpen ? "닫기" : "수정";
-  if (inspection.editOpen) setTimeout(() => elements.qtyPerRackInput.focus(), 60);
 }
 
 function syncInspectionFromInputs() {

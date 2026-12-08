@@ -1234,16 +1234,16 @@ fieldset {
 
 .rack-toggle {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
 }
 
 .rack-option {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: auto 1fr;
   align-items: center;
-  gap: 3px 5px;
-  padding: 9px 7px;
+  gap: 2px 9px;
+  padding: 13px;
   border: 2px solid transparent;
   border-radius: var(--radius-md);
   background: var(--surface);
@@ -1252,12 +1252,11 @@ fieldset {
 }
 
 .rack-option > span:not(.rack-swatch) {
-  font-size: 12px;
   font-weight: 850;
 }
 
 .rack-option small {
-  grid-column: 1 / -1;
+  grid-column: 2;
   color: #75808b;
   font-size: 10px;
 }
@@ -1272,13 +1271,20 @@ fieldset {
   background: var(--orange-soft);
 }
 
+.rack-wooden {
+  grid-column: 1 / -1;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  padding: 8px 13px;
+  min-height: 44px;
+}
+
+.rack-wooden small {
+  grid-column: 3;
+}
+
 .rack-option.is-selected.rack-wooden {
   border-color: var(--wooden);
   background: var(--wooden-soft);
-}
-
-.layout-fieldset {
-  margin-top: 13px;
 }
 
 .layout-toggle {

@@ -179,15 +179,6 @@
           </div>
         </fieldset>
 
-        <fieldset class="form-block layout-fieldset">
-          <legend>팔레트 배치</legend>
-          <div class="layout-toggle">
-            <button type="button" data-group-size="4" aria-pressed="false">4칸 (2×2)</button>
-            <button type="button" data-group-size="2" aria-pressed="false">2칸</button>
-            <button type="button" data-group-size="1" aria-pressed="false">1칸 (개별)</button>
-          </div>
-        </fieldset>
-
         <div class="formula-card">
           <div class="formula-topline">
             <span>예상 계산식</span>
@@ -204,6 +195,14 @@
           <div class="inline-notice" id="missingPresetNotice" hidden>
             이 팔레트의 프리셋이 없습니다. 적재량을 입력한 뒤 이번 검수에 사용하거나 새 프리셋으로 저장하세요.
           </div>
+          <fieldset class="form-block layout-fieldset">
+            <legend>팔레트 배치</legend>
+            <div class="layout-toggle">
+              <button type="button" data-group-size="4" aria-pressed="false">4칸 (2×2)</button>
+              <button type="button" data-group-size="2" aria-pressed="false">2칸</button>
+              <button type="button" data-group-size="1" aria-pressed="false">1칸 (개별)</button>
+            </div>
+          </fieldset>
           <div class="input-grid three-columns">
             <label>
               <span>팔레트당 적재량</span>
