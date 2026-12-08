@@ -166,68 +166,6 @@ main {
   font-weight: 700;
 }
 
-.today-work-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 4px 2px 0;
-}
-
-.today-work-header h2 {
-  margin: 3px 0 0;
-  font-size: 25px;
-  letter-spacing: -0.045em;
-}
-
-.today-add-button {
-  min-height: 42px;
-  padding: 0 14px;
-  border: 1px solid var(--ink);
-  border-radius: 13px;
-  color: white;
-  background: var(--ink);
-  font-size: 12px;
-  font-weight: 850;
-  cursor: pointer;
-}
-
-.today-progress {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px 9px;
-  margin: 10px 2px 13px;
-  color: #667381;
-  font-size: 12px;
-}
-
-.today-progress strong {
-  color: var(--ink);
-  font-size: 14px;
-}
-
-.today-progress > span:not(.today-attention)::before {
-  margin-right: 9px;
-  color: #bcc2c8;
-  content: "·";
-}
-
-.today-attention {
-  padding: 4px 7px;
-  border-radius: 999px;
-  color: var(--red);
-  background: var(--red-soft);
-  font-size: 10px;
-  font-weight: 850;
-}
-
-.today-list-divider {
-  height: 1px;
-  margin: 0 0 12px;
-  background: #d8d6cf;
-}
-
 .hero-card {
   position: relative;
   overflow: hidden;

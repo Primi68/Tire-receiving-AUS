@@ -228,9 +228,11 @@ if (JSON.stringify(tiresWithStripes) !== JSON.stringify(tires)) {
 const elements = {
   appMain: document.querySelector("#appMain"),
   todayLabel: document.querySelector("#todayLabel"),
-  todayProgressText: document.querySelector("#todayProgressText"),
-  todayWaitingText: document.querySelector("#todayWaitingText"),
-  todayAttentionBadge: document.querySelector("#todayAttentionBadge"),
+  todayItemCount: document.querySelector("#todayItemCount"),
+  todayWaitingCount: document.querySelector("#todayWaitingCount"),
+  todayCompleteCount: document.querySelector("#todayCompleteCount"),
+  todayAttentionCount: document.querySelector("#todayAttentionCount"),
+  todayActualTotal: document.querySelector("#todayActualTotal"),
   recentRecords: document.querySelector("#recentRecords"),
   allRecords: document.querySelector("#allRecords"),
   recordSearch: document.querySelector("#recordSearch"),
@@ -478,12 +480,11 @@ function renderToday() {
   const unlinkedRecords = todayRecords.filter((record) => !linkedRecordIds.has(record.id)).sort(sortRecordsOldest);
   const waitingCount = todayWorkItems.filter((item) => !records.some((record) => record.id === item.recordId)).length;
   const totalCount = todayWorkItems.length + unlinkedRecords.length;
-  const inspectedCount = todayRecords.length;
-  const attentionCount = todayRecords.filter((record) => record.difference !== 0).length;
-  elements.todayProgressText.textContent = `${formatNumber(inspectedCount)} / ${formatNumber(totalCount)}건 검수`;
-  elements.todayWaitingText.textContent = `대기 ${formatNumber(waitingCount)}건`;
-  elements.todayAttentionBadge.textContent = `수량 차이 ${formatNumber(attentionCount)}건`;
-  elements.todayAttentionBadge.hidden = attentionCount === 0;
+  elements.todayItemCount.textContent = formatNumber(totalCount);
+  elements.todayWaitingCount.textContent = formatNumber(waitingCount);
+  elements.todayCompleteCount.textContent = formatNumber(todayRecords.filter((record) => record.status === "complete").length);
+  elements.todayAttentionCount.textContent = formatNumber(todayRecords.filter((record) => record.status !== "complete" || record.difference !== 0).length);
+  elements.todayActualTotal.textContent = compactNumber(todayRecords.reduce((sum, record) => sum + numberValue(record.actualQty), 0));
 
   const workRows = todayWorkItems.map((item) => {
     const record = records.find((candidate) => candidate.id === item.recordId);
@@ -1620,6 +1621,12 @@ function formatLongDate(date) {
 
 function formatNumber(value) {
   return new Intl.NumberFormat("ko-KR").format(numberValue(value));
+}
+
+function compactNumber(value) {
+  const number = numberValue(value);
+  if (number < 10000) return formatNumber(number);
+  return new Intl.NumberFormat("ko-KR", { notation: "compact", maximumFractionDigits: 1 }).format(number);
 }
 
 function signedNumber(value) {
