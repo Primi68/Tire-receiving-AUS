@@ -30,9 +30,6 @@
               <p class="eyebrow">TODAY</p>
               <h2 id="todayTitle">오늘 검수</h2>
             </div>
-            <button class="today-add-button" id="startCheckButton" type="button">
-              <span>+ 타이어 추가</span>
-            </button>
           </div>
           <div class="today-progress" aria-label="오늘 작업 현황">
             <strong id="todayProgressText">0 / 0건 검수</strong>
@@ -40,6 +37,10 @@
             <span class="today-attention" id="todayAttentionBadge" hidden>수량 차이 0건</span>
           </div>
 
+          <button class="today-add-button" id="startCheckButton" type="button">
+            <span>오늘 검수 시작하기</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+          </button>
           <div class="today-list-divider" aria-hidden="true"></div>
           <div id="recentRecords" class="record-list"></div>
         </section>
@@ -182,7 +183,6 @@
         <div class="formula-card">
           <div class="formula-topline">
             <span>예상 계산식</span>
-            <button class="mini-link" id="toggleEditButton" type="button">수정</button>
           </div>
           <div class="formula-expression" id="formulaExpression"></div>
           <div class="expected-total-row">
@@ -191,7 +191,7 @@
           </div>
         </div>
 
-        <div class="edit-panel" id="countEditPanel" hidden>
+        <div class="edit-panel" id="countEditPanel">
           <div class="inline-notice" id="missingPresetNotice" hidden>
             이 팔레트의 프리셋이 없습니다. 적재량을 입력한 뒤 이번 검수에 사용하거나 새 프리셋으로 저장하세요.
           </div>

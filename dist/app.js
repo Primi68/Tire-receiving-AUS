@@ -264,7 +264,6 @@ const elements = {
   actualTotalDisplay: document.querySelector("#actualTotalDisplay"),
   differenceDisplay: document.querySelector("#differenceDisplay"),
   resultStrip: document.querySelector("#resultStrip"),
-  countEditPanel: document.querySelector("#countEditPanel"),
   missingPresetNotice: document.querySelector("#missingPresetNotice"),
   savePresetOption: document.querySelector("#savePresetOption"),
   savePresetCheckbox: document.querySelector("#savePresetCheckbox"),
@@ -382,7 +381,6 @@ function bindEvents() {
   document.querySelectorAll("[data-group-size]").forEach((button) => {
     button.addEventListener("click", () => selectGroupSize(Number(button.dataset.groupSize)));
   });
-  document.querySelector("#toggleEditButton").addEventListener("click", toggleCountEditor);
   document.querySelectorAll("[data-step-target]").forEach((button) => {
     button.addEventListener("click", () => {
       const input = document.querySelector(`#${button.dataset.stepTarget}`);
@@ -495,7 +493,7 @@ function renderToday() {
   });
   const unlinkedRows = unlinkedRecords.map((record) => recordCardTemplate(record));
   const rows = [...workRows, ...unlinkedRows];
-  elements.recentRecords.innerHTML = rows.length ? rows.join("") : emptyStateTemplate("오늘 검수 목록이 비어 있습니다", "타이어 추가를 눌러 오늘 확인할 목록을 먼저 만드세요.");
+  elements.recentRecords.innerHTML = rows.length ? rows.join("") : emptyStateTemplate("오늘 검수 목록이 비어 있습니다", "오늘 검수 시작하기를 눌러 타이어를 추가하세요.");
 }
 
 function renderInspectionStats() {
@@ -902,7 +900,6 @@ function loadInspectionPreset() {
   inspection.qtyPerRack = numberValue(preset?.qtyPerRack);
   inspection.groupSize = getGroupSize(inspection.color, preset?.groupSize);
   fillExpectedCount();
-  inspection.editOpen = !preset;
 }
 
 function fillExpectedCount() {
@@ -940,7 +937,6 @@ function renderInspectionState() {
   elements.groupCountInput.value = inspection.groupCount;
   elements.extraQtyInput.value = inspection.extraQty;
   elements.directTotalInput.value = inspection.directTotal ?? "";
-  elements.countEditPanel.hidden = !inspection.editOpen;
   const hasPreset = Boolean(tire.presets?.[inspection.color]);
   elements.missingPresetNotice.hidden = hasPreset;
   elements.savePresetOption.hidden = false;
@@ -954,12 +950,6 @@ function updatePresetCaptions(tire) {
     const preset = tire.presets?.[color];
     elements[`${color}PresetCaption`].textContent = preset ? capacityText(color, preset.qtyPerRack) : "프리셋 없음";
   }
-}
-
-function toggleCountEditor() {
-  inspection.editOpen = !inspection.editOpen;
-  elements.countEditPanel.hidden = !inspection.editOpen;
-  document.querySelector("#toggleEditButton").textContent = inspection.editOpen ? "닫기" : "수정";
 }
 
 function syncInspectionFromInputs() {
@@ -987,14 +977,14 @@ function updateInspectionCalculation() {
   elements.differenceDisplay.textContent = signedNumber(difference);
   elements.resultStrip.classList.toggle("is-different", difference !== 0);
   elements.confirmExpectedQty.textContent = formatNumber(inspection.expectedQty);
-  document.querySelector("#toggleEditButton").textContent = inspection.editOpen ? "닫기" : "수정";
   updatePartialFields();
   updateInspectionActionButtons();
 }
 
 function updateInspectionActionButtons() {
   const difference = getInspectionActual() - inspection.expectedQty;
-  const needsAdjustedSave = inspection.editOpen || difference !== 0 || elements.statusInput.value !== "complete" || Boolean(editingRecordId);
+  const needsAdjustedSave = difference !== 0 || inspection.directTotal !== null
+    || elements.statusInput.value !== "complete" || Boolean(editingRecordId);
   elements.saveAdjustedButton.hidden = !needsAdjustedSave;
   elements.saveAdjustedButton.textContent = editingRecordId ? "변경 내용 저장" : "현재 값으로 저장";
   document.querySelector("#confirmExpectedButton").hidden = elements.statusInput.value !== "complete";
@@ -1016,7 +1006,6 @@ function saveInspection(useExpected) {
 
   syncInspectionFromInputs();
   if (!inspection.qtyPerRack) {
-    inspection.editOpen = true;
     renderInspectionState();
     showToast("팔레트당 적재량을 입력해주세요.");
     return;
@@ -1277,7 +1266,6 @@ function editInspectionRecord(record) {
     extraQty: numberValue(record.extraQty),
     directTotal: record.directTotal === null || record.directTotal === undefined ? null : numberValue(record.directTotal),
     expectedQty: numberValue(record.expectedQty),
-    editOpen: true,
   };
   elements.inspectionDateInput.value = record.date || todayIso();
   elements.statusInput.value = record.status || "complete";
@@ -1497,7 +1485,6 @@ function createEmptyInspection() {
     extraQty: 0,
     directTotal: null,
     expectedQty: 0,
-    editOpen: false,
   };
 }
 

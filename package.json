@@ -1,6 +1,6 @@
 {
   "name": "tire-receiving",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "private": true,
   "scripts": {
     "test": "node tests/validate-static.mjs",
