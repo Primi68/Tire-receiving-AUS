@@ -284,6 +284,7 @@ const elements = {
   masterSheetTitle: document.querySelector("#masterSheetTitle"),
   masterTireId: document.querySelector("#masterTireId"),
   masterNameInput: document.querySelector("#masterNameInput"),
+  masterItemCodeInput: document.querySelector("#masterItemCodeInput"),
   masterAliasesInput: document.querySelector("#masterAliasesInput"),
   masterExpectedInput: document.querySelector("#masterExpectedInput"),
   masterStripePreview: document.querySelector("#masterStripePreview"),
@@ -550,7 +551,7 @@ function recordCardTemplate(record, options = {}) {
       <span class="record-accent"></span>
       ${tireStripeIcon(recordStripeSource(record), "is-record")}
       <span class="record-main">
-        <strong>${escapeHtml(options.label || record.tireName)}</strong>
+        <strong>${escapeHtml(options.label || record.tireName)}${record.itemCode ? ` · ${escapeHtml(record.itemCode)}` : ""}</strong>
         <span class="record-meta">${escapeHtml(meta || "입고 정보 없음")} · ${escapeHtml(COLOR_LABELS[record.rackColor])} ${capacityText(record.rackColor, record.qtyPerRack)}</span>
         <span class="record-formula">${recordFormulaMarkup(record)}</span>
       </span>
@@ -619,7 +620,7 @@ function tireMasterTemplate(tire) {
   return `
     <article class="tire-master-card">
       <div class="tire-master-top">
-        <div class="tire-master-identity">${tireStripeIcon(tire)}<div><h3>${escapeHtml(tire.name)}</h3><p>기본 예상 ${formatNumber(tire.expectedQty)} EA${tire.aliases?.length ? ` · ${escapeHtml(tire.aliases.join(", "))}` : ""}</p></div></div>
+        <div class="tire-master-identity">${tireStripeIcon(tire)}<div><h3>${escapeHtml(tire.name)}</h3><p>${tire.itemCode ? `아이템 코드 ${escapeHtml(tire.itemCode)} · ` : ""}기본 예상 ${formatNumber(tire.expectedQty)} EA</p></div></div>
         <button class="edit-round-button" type="button" data-edit-tire="${escapeHtml(tire.id)}" aria-label="${escapeHtml(tire.name)} 수정">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16-.7 4 4-.7L18 8.6 14.4 5Z" /><path d="m12.8 6.6 3.6 3.6" /></svg>
         </button>
@@ -723,7 +724,7 @@ function renderWorklistTireList() {
     ? filtered.map((tire) => {
       const preset = tire.presets?.[tire.defaultColor] || Object.values(tire.presets || {})[0];
       const count = worklistDraftCounts.get(tire.id) || 0;
-      return `<article class="worklist-choice ${count ? "is-selected" : ""}" data-worklist-tire="${escapeHtml(tire.id)}">${tireStripeIcon(tire)}<div class="worklist-choice-copy"><strong>${escapeHtml(tire.name)}</strong><small>${escapeHtml(COLOR_LABELS[tire.defaultColor] || "")} · ${preset ? capacityText(tire.defaultColor, preset.qtyPerRack) : "프리셋 없음"} · 예상 ${formatNumber(tire.expectedQty)} EA</small></div><div class="worklist-count-stepper" aria-label="${escapeHtml(tire.name)} 추가 수"><button type="button" data-worklist-count="-1" aria-label="하나 빼기">−</button><strong>${formatNumber(count)}</strong><button type="button" data-worklist-count="1" aria-label="하나 추가">+</button></div></article>`;
+      return `<article class="worklist-choice ${count ? "is-selected" : ""}" data-worklist-tire="${escapeHtml(tire.id)}">${tireStripeIcon(tire)}<div class="worklist-choice-copy"><strong>${escapeHtml(tire.name)}</strong><small>${escapeHtml(COLOR_LABELS[tire.defaultColor] || "")} · ${preset ? capacityText(tire.defaultColor, preset.qtyPerRack) : "프리셋 없음"} · 예상 ${formatNumber(tire.expectedQty)} EA</small>${tire.itemCode ? `<small>아이템 코드 · ${escapeHtml(tire.itemCode)}</small>` : ""}</div><div class="worklist-count-stepper" aria-label="${escapeHtml(tire.name)} 추가 수"><button type="button" data-worklist-count="-1" aria-label="하나 빼기">−</button><strong>${formatNumber(count)}</strong><button type="button" data-worklist-count="1" aria-label="하나 추가">+</button></div></article>`;
     }).join("")
     : emptyStateTemplate("타이어를 찾지 못했습니다", "검색어를 바꾸거나 프리셋에서 타이어를 추가하세요.");
 }
@@ -763,6 +764,7 @@ function addSelectedWorkItems() {
         date,
         tireId: tire.id,
         tireName: tire.name,
+        itemCode: tire.itemCode || "",
         stripeColors: normalizeStripeColors(tire.stripeColors, tire.id),
         stripeClosePair: normalizeStripeClosePair(tire.stripeClosePair),
         expectedQty: numberValue(tire.expectedQty),
@@ -846,7 +848,7 @@ function renderInspectionTireList() {
     ? filtered.map((tire) => {
       const preset = tire.presets?.[tire.defaultColor] || Object.values(tire.presets || {})[0];
       const rackText = preset ? capacityText(tire.defaultColor, preset.qtyPerRack) : "프리셋 없음";
-      return `<button class="selection-card" type="button" data-select-tire="${escapeHtml(tire.id)}">${tireStripeIcon(tire)}<span class="selection-copy"><strong>${escapeHtml(tire.name)}</strong><small>${escapeHtml(COLOR_LABELS[tire.defaultColor] || "")} · ${escapeHtml(rackText)}</small></span><span class="selection-expected">${formatNumber(tire.expectedQty)} EA</span></button>`;
+      return `<button class="selection-card" type="button" data-select-tire="${escapeHtml(tire.id)}">${tireStripeIcon(tire)}<span class="selection-copy"><strong>${escapeHtml(tire.name)}</strong><small>${escapeHtml(COLOR_LABELS[tire.defaultColor] || "")} · ${escapeHtml(rackText)}</small>${tire.itemCode ? `<small>아이템 코드 · ${escapeHtml(tire.itemCode)}</small>` : ""}</span><span class="selection-expected">${formatNumber(tire.expectedQty)} EA</span></button>`;
     }).join("")
     : emptyStateTemplate("타이어를 찾지 못했습니다", "프리셋 화면에서 새 타이어를 추가할 수 있습니다.");
 }
@@ -1033,6 +1035,7 @@ function saveInspection(useExpected) {
     date: elements.inspectionDateInput.value || todayIso(),
     tireId: tire.id,
     tireName: tire.name,
+    itemCode: tire.itemCode || "",
     workItemId: linkedWorkItemId,
     stripeColors: normalizeStripeColors(stripeSource.stripeColors, tire.id),
     stripeClosePair: normalizeStripeClosePair(stripeSource.stripeClosePair),
@@ -1090,6 +1093,7 @@ function openMasterEditor(tireId = "") {
   elements.masterTireId.value = tire?.id || "";
   elements.masterSheetTitle.textContent = tire ? "타이어 프리셋 수정" : "타이어 추가";
   elements.masterNameInput.value = tire?.name || "";
+  elements.masterItemCodeInput.value = tire?.itemCode || "";
   elements.masterAliasesInput.value = tire?.aliases?.join(", ") || "";
   elements.masterExpectedInput.value = tire?.expectedQty || "";
   renderMasterStripeControls(tire?.stripeColors || normalizeStripeColors(null, tire?.id), tire?.stripeClosePair);
@@ -1154,6 +1158,7 @@ function saveMasterTire(event) {
   const tire = {
     id: existing?.id || createId("tire"),
     name: elements.masterNameInput.value.trim(),
+    itemCode: elements.masterItemCodeInput.value.trim(),
     aliases: elements.masterAliasesInput.value.split(",").map((value) => value.trim()).filter(Boolean),
     expectedQty: numberValue(elements.masterExpectedInput.value),
     stripeColors: currentMasterStripeColors(),
@@ -1207,7 +1212,7 @@ function openRecordDetail(recordId) {
 
   elements.recordDetailBody.innerHTML = `
     <div class="record-detail-summary">
-      <div class="record-detail-title">${tireStripeIcon(recordStripeSource(record), "is-record-detail")}<div><h3>${escapeHtml(record.tireName)}</h3><p>${recordFormulaMarkup(record)}</p></div></div>
+      <div class="record-detail-title">${tireStripeIcon(recordStripeSource(record), "is-record-detail")}<div><h3>${escapeHtml(record.tireName)}</h3>${record.itemCode ? `<p>아이템 코드 ${escapeHtml(record.itemCode)}</p>` : ""}<p>${recordFormulaMarkup(record)}</p></div></div>
       <div class="detail-quantity-grid">
         <div><span>예상</span><strong>${formatNumber(record.expectedQty)}</strong></div>
         <div><span>실측</span><strong>${formatNumber(record.actualQty)}</strong></div>
@@ -1356,6 +1361,7 @@ function isValidBackup(data) {
     if (!tire || typeof tire.id !== "string" || !tire.id || tireIds.has(tire.id)) return false;
     if (typeof tire.name !== "string" || !tire.name.trim() || !Number.isFinite(Number(tire.expectedQty)) || Number(tire.expectedQty) <= 0) return false;
     if (!validColors.has(tire.defaultColor) || !tire.presets || typeof tire.presets !== "object") return false;
+    if (tire.itemCode !== undefined && typeof tire.itemCode !== "string") return false;
     if (!tire.presets[tire.defaultColor]) return false;
     for (const [color, preset] of Object.entries(tire.presets)) {
       if (!validColors.has(color) || !preset || !Number.isFinite(Number(preset.qtyPerRack)) || Number(preset.qtyPerRack) <= 0) return false;
@@ -1369,6 +1375,7 @@ function isValidBackup(data) {
   for (const record of data.records) {
     if (!record || typeof record.id !== "string" || typeof record.tireName !== "string") return false;
     if (!validColors.has(record.rackColor) || !validStatuses.has(record.status)) return false;
+    if (record.itemCode !== undefined && typeof record.itemCode !== "string") return false;
     if (record.groupSize !== undefined && getGroupSize(record.rackColor, record.groupSize) !== record.groupSize) return false;
     for (const field of ["qtyPerRack", "groupCount", "extraQty", "expectedQty", "actualQty", "difference"]) {
       if (!Number.isFinite(Number(record[field]))) return false;
@@ -1383,6 +1390,7 @@ function isValidBackup(data) {
     for (const item of data.workItems) {
       if (!item || typeof item.id !== "string" || !item.id || workItemIds.has(item.id)) return false;
       if (typeof item.date !== "string" || typeof item.tireId !== "string" || typeof item.tireName !== "string") return false;
+      if (item.itemCode !== undefined && typeof item.itemCode !== "string") return false;
       if (!validColors.has(item.rackColor) || !Number.isFinite(Number(item.expectedQty)) || !Number.isFinite(Number(item.qtyPerRack))) return false;
       if (item.groupSize !== undefined && getGroupSize(item.rackColor, item.groupSize) !== item.groupSize) return false;
       if (!Array.isArray(item.stripeColors) || item.stripeColors.length !== 4 || item.stripeColors.some((color) => !STRIPE_COLORS.includes(color))) return false;
